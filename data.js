@@ -133,7 +133,7 @@ window.AGRI_DATA = {
       location: "Magelang, Jawa Tengah",
       rating: 4.9,
       reviews: 59,
-      image: "./assets/beras_premium.jpg",
+      image: "./assets/beras_merah.jpg",
       description: "Beras merah pecah kulit kaya serat yang dibudidayakan menggunakan pupuk kompos alami di lereng Merbabu. Kemasan vakum menjaga kesegaran hingga 12 bulan."
     }
   ],

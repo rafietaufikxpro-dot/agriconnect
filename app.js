@@ -28,7 +28,8 @@
     },
     orders: JSON.parse(JSON.stringify(DATA.defaultOrders)),
     customProducts: [],
-    bookings: []
+    bookings: [],
+    soldQty: {}
   });
 
   function loadState() {
@@ -41,7 +42,8 @@
         ...parsed,
         orders: Array.isArray(parsed.orders) && parsed.orders.length ? parsed.orders : JSON.parse(JSON.stringify(DATA.defaultOrders)),
         customProducts: Array.isArray(parsed.customProducts) ? parsed.customProducts : [],
-        bookings: Array.isArray(parsed.bookings) ? parsed.bookings : []
+        bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+        soldQty: parsed.soldQty && typeof parsed.soldQty === "object" ? parsed.soldQty : {}
       };
     } catch {
       return defaultState();
@@ -49,6 +51,7 @@
   }
 
   let state = loadState();
+  let lastRouteKey = "";
 
   function saveState() {
     try {
@@ -75,7 +78,16 @@
   };
 
   function allProducts() {
-    return [...state.customProducts, ...DATA.products];
+    return [...state.customProducts, ...DATA.products].map((p) => {
+      const used = Number(state.soldQty?.[p.id] || 0);
+      return { ...p, stockKg: Math.max(0, p.stockKg - used) };
+    });
+  }
+
+  function smartSearchRoute(q) {
+    if (/traktor|harvester|drone|pompa|alat|alsintan/i.test(q)) return "#sewa-alat";
+    if (/gudang|cold|storage|silo|pendingin/i.test(q)) return "#gudang";
+    return "#marketplace";
   }
 
   function formatRp(num) {
@@ -137,7 +149,7 @@
     if (!root) return;
     root.innerHTML = `
       <div class="modal-backdrop" data-modal-backdrop>
-        <div class="modal-box" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1">
           <div class="modal-head">
             <h3>${esc(title)}</h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close aria-label="Tutup">Tutup</button>
@@ -150,6 +162,7 @@
     root.querySelector("[data-modal-backdrop]")?.addEventListener("click", (e) => {
       if (e.target.hasAttribute("data-modal-backdrop")) closeModal();
     });
+    root.querySelector(".modal-box")?.focus();
   }
 
   function navigate(hash) {
@@ -171,6 +184,10 @@
     };
   }
 
+  function totalActivityCount() {
+    return state.orders.length + state.bookings.length;
+  }
+
   function userBadgeHtml() {
     if (!state.user || !state.user.loggedIn) {
       return `
@@ -179,15 +196,16 @@
       `;
     }
     const initials = (state.user.name || "U").trim().slice(0, 1).toUpperCase();
+    const count = totalActivityCount();
     return `
-      <a href="#pesanan" class="btn btn-secondary btn-sm">
+      <a href="#pesanan" class="btn btn-secondary btn-sm" aria-label="Pesanan dan Reservasi (${count})">
         ${iconSvg("clipboard", 15)}
-        <span>Pesanan (${state.orders.length})</span>
+        <span><span class="btn-order-label">Pesanan </span>(${count})</span>
       </a>
-      <div class="user-pill" title="${esc(state.user.email)}">
+      <button type="button" class="user-pill" data-open-profile title="${esc(state.user.email)} — Klik untuk profil &amp; ganti peran">
         <span class="user-avatar">${esc(initials)}</span>
         <span>${esc(state.user.name.split(" ")[0])}<span class="user-pill-role"> • ${esc(state.user.role)}</span></span>
-      </div>
+      </button>
     `;
   }
 
@@ -220,7 +238,7 @@
       { key: "sewa-alat", href: "#sewa-alat", label: "Sewa Alat", icon: "tractor" },
       { key: "gudang", href: "#gudang", label: "Gudang", icon: "warehouse" },
       { key: "edukasi", href: "#edukasi", label: "Edukasi", icon: "book" },
-      { key: "pesanan", href: "#pesanan", label: "Pesanan Escrow", icon: "clipboard", count: state.orders.length },
+      { key: "pesanan", href: "#pesanan", label: "Pesanan Escrow", icon: "clipboard", count: totalActivityCount() },
       { key: "dashboard-petani", href: "#dashboard-petani", label: "Dashboard Petani", icon: "sprout" }
     ];
 
@@ -240,7 +258,7 @@
           ${navItems
             .map(
               (item) => `
-            <button type="button" class="side-item ${activeKey === item.key ? "active" : ""}" data-nav="${item.href}">
+            <button type="button" class="side-item ${activeKey === item.key ? "active" : ""}" ${activeKey === item.key ? 'aria-current="page"' : ""} data-nav="${item.href}">
               <span class="side-item-left">
                 ${iconSvg(item.icon, 18)}
                 <span>${item.label}</span>
@@ -316,7 +334,8 @@
 
           <form class="search-box" data-home-search>
             ${iconSvg("search", 16)}
-            <input type="search" name="q" placeholder="Cari beras, jagung, alat, atau gudang..." value="${esc(ui.searchQuery)}" />
+            <input id="home-search-input" type="search" name="q" aria-label="Cari beras, jagung, alat, atau gudang" placeholder="Cari beras, jagung, alat, atau gudang..." value="${esc(ui.searchQuery)}" />
+            ${ui.searchQuery ? `<button type="button" class="search-clear-btn" data-clear-search aria-label="Hapus pencarian">✕</button>` : ""}
           </form>
 
           <div class="topbar-actions">
@@ -326,6 +345,13 @@
             </a>
             ${userBadgeHtml()}
           </div>
+        </div>
+        <div class="mobile-home-search">
+          <form class="search-box" data-home-search>
+            ${iconSvg("search", 16)}
+            <input id="mobile-home-search-input" type="search" name="q" aria-label="Cari komoditas, alat, atau gudang" placeholder="Cari beras, traktor, atau gudang..." value="${esc(ui.searchQuery)}" />
+            ${ui.searchQuery ? `<button type="button" class="search-clear-btn" data-clear-search aria-label="Hapus pencarian">✕</button>` : ""}
+          </form>
         </div>
       </header>
 
@@ -345,7 +371,6 @@
                 <div class="hero-cta-row">
                   <a href="#marketplace" class="btn btn-primary btn-lg">Jelajahi Marketplace →</a>
                   <a href="#dashboard-petani" class="btn btn-secondary btn-lg">Mode Petani</a>
-                  <a href="#onboarding" class="btn btn-ghost btn-sm">Preview Mobile</a>
                 </div>
               </div>
               <div class="hero-visual">
@@ -451,6 +476,22 @@
   }
 
   function renderAppShell(activeKey, title, subtitle, innerHtml) {
+    const mobileLabels = {
+      marketplace: "Marketplace",
+      "sewa-alat": "Sewa Alat",
+      gudang: "Cari Gudang",
+      edukasi: "Edukasi",
+      pesanan: "Pesanan",
+      "dashboard-petani": "Mode Petani"
+    };
+    const searchPlaceholders = {
+      "sewa-alat": "Cari traktor, drone, pompa, atau lokasi...",
+      gudang: "Cari gudang kering, cold storage, atau silo...",
+      edukasi: "Cari panduan budidaya atau Escrow...",
+      marketplace: "Cari hasil panen, lokasi, atau petani..."
+    };
+    const placeholder = searchPlaceholders[activeKey] || "Cari hasil panen, lokasi, atau petani...";
+
     return `
       <div class="app-shell">
         ${renderSidebarHtml(activeKey)}
@@ -461,9 +502,11 @@
               <button type="button" class="mobile-menu-btn" data-toggle-sidebar aria-label="Buka menu">
                 ${iconSvg("menu", 20)}
               </button>
+              <span class="mobile-shell-title">${esc(mobileLabels[activeKey] || "AgriConnect")}</span>
               <form class="search-box" data-shell-search>
                 ${iconSvg("search", 16)}
-                <input type="search" name="q" placeholder="Cari hasil panen, lokasi, atau petani..." value="${esc(ui.searchQuery)}" />
+                <input id="shell-search-input" type="search" name="q" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}" value="${esc(ui.searchQuery)}" />
+                ${ui.searchQuery ? `<button type="button" class="search-clear-btn" data-clear-search aria-label="Hapus pencarian">✕</button>` : ""}
               </form>
             </div>
             <div class="topbar-actions">
@@ -638,12 +681,12 @@
 
           <div class="calc-group">
             <span class="calc-label">Jadwal Pengiriman</span>
-            <div class="seg-grid">
-              <button type="button" class="seg-option ${ui.detail.scheduleMode === "Pengiriman Langsung" ? "active" : ""}" data-schedule-mode="Pengiriman Langsung">
+            <div class="seg-grid" role="radiogroup" aria-label="Jadwal pengiriman">
+              <button type="button" role="radio" aria-checked="${ui.detail.scheduleMode === "Pengiriman Langsung"}" class="seg-option ${ui.detail.scheduleMode === "Pengiriman Langsung" ? "active" : ""}" data-schedule-mode="Pengiriman Langsung">
                 <strong>Pengiriman Langsung</strong>
                 <span>Diproses dalam 24 jam</span>
               </button>
-              <button type="button" class="seg-option ${ui.detail.scheduleMode === "Pesanan Terjadwal" ? "active" : ""}" data-schedule-mode="Pesanan Terjadwal">
+              <button type="button" role="radio" aria-checked="${ui.detail.scheduleMode === "Pesanan Terjadwal"}" class="seg-option ${ui.detail.scheduleMode === "Pesanan Terjadwal" ? "active" : ""}" data-schedule-mode="Pesanan Terjadwal">
                 <strong>Pesanan Terjadwal</strong>
                 <span>Pilih tanggal kirim panen</span>
               </button>
@@ -652,7 +695,7 @@
               ui.detail.scheduleMode === "Pesanan Terjadwal"
                 ? `<div style="margin-top:10px;">
                     <label class="calc-label" for="schedule-date-input">Tanggal Pengiriman Diinginkan</label>
-                    <input id="schedule-date-input" type="date" class="input-control" value="${esc(ui.detail.scheduleDate)}" data-schedule-date />
+                    <input id="schedule-date-input" type="date" min="2026-12-14" class="input-control" value="${esc(ui.detail.scheduleDate)}" data-schedule-date />
                   </div>`
                 : ""
             }
@@ -660,12 +703,12 @@
 
           <div class="calc-group">
             <span class="calc-label">Skema Rekening Escrow</span>
-            <div class="seg-grid">
-              <button type="button" class="seg-option ${ui.detail.paymentType === "Escrow DP 30%" ? "active" : ""}" data-pay-type="Escrow DP 30%">
+            <div class="seg-grid" role="radiogroup" aria-label="Skema Rekening Escrow">
+              <button type="button" role="radio" aria-checked="${ui.detail.paymentType === "Escrow DP 30%"}" class="seg-option ${ui.detail.paymentType === "Escrow DP 30%" ? "active" : ""}" data-pay-type="Escrow DP 30%">
                 <strong>Escrow DP 30%</strong>
                 <span>Bayar 30% di muka, 70% saat tiba</span>
               </button>
-              <button type="button" class="seg-option ${ui.detail.paymentType === "Escrow Penuh 100%" ? "active" : ""}" data-pay-type="Escrow Penuh 100%">
+              <button type="button" role="radio" aria-checked="${ui.detail.paymentType === "Escrow Penuh 100%"}" class="seg-option ${ui.detail.paymentType === "Escrow Penuh 100%" ? "active" : ""}" data-pay-type="Escrow Penuh 100%">
                 <strong>Escrow Penuh 100%</strong>
                 <span>Ditahan aman hingga konfirmasi</span>
               </button>
@@ -691,8 +734,11 @@
             </div>
           </div>
 
-          <button type="button" class="btn btn-primary btn-lg btn-block" data-submit-escrow="${esc(product.id)}">
-            Buat Pesanan Escrow (${formatRp(calc.payNow)})
+          <button type="button" class="btn btn-primary btn-lg btn-block" data-submit-escrow="${esc(product.id)}" ${product.stockKg < product.minOrderKg ? "disabled" : ""}>
+            ${product.stockKg < product.minOrderKg ? "Stok Tidak Mencukupi" : `Buat Pesanan Escrow (${formatRp(calc.payNow)})`}
+          </button>
+          <button type="button" class="btn btn-secondary btn-lg btn-block" style="margin-top:10px;" data-chat-farmer="${esc(product.id)}">
+            Chat / Hubungi Petani
           </button>
         </div>
       </div>
@@ -702,9 +748,19 @@
   }
 
   function renderSewaAlat() {
-    const body = `
+    const q = ui.searchQuery.trim().toLowerCase();
+    const list = DATA.tools.filter(
+      (t) =>
+        !q ||
+        t.name.toLowerCase().includes(q) ||
+        t.type.toLowerCase().includes(q) ||
+        t.location.toLowerCase().includes(q) ||
+        t.owner.toLowerCase().includes(q)
+    );
+    const body = list.length
+      ? `
       <div class="cards-2col">
-        ${DATA.tools
+        ${list
           .map(
             (t) => `
           <div class="panel-card" style="display:flex;flex-direction:column;gap:10px;">
@@ -729,14 +785,29 @@
           )
           .join("")}
       </div>
-    `;
+    `
+      : `<div class="panel-card" style="text-align:center;padding:36px 24px;">
+          <h3 style="margin-bottom:8px;">Alat pertanian tidak ditemukan</h3>
+          <p style="color:var(--muted-text);font-size:14px;margin-bottom:16px;">Coba kata kunci lain seperti traktor, drone, atau pompa.</p>
+          <button type="button" class="btn btn-primary" data-reset-filter>Tampilkan Semua Alat</button>
+        </div>`;
     return renderAppShell("sewa-alat", "Sewa Alat Pertanian (Alsintan)", "Pilih alat pertanian siap pakai beserta operator terlatih di sekitar lahan Anda", body);
   }
 
   function renderGudang() {
-    const body = `
+    const q = ui.searchQuery.trim().toLowerCase();
+    const list = DATA.warehouses.filter(
+      (w) =>
+        !q ||
+        w.name.toLowerCase().includes(q) ||
+        w.type.toLowerCase().includes(q) ||
+        w.location.toLowerCase().includes(q) ||
+        w.owner.toLowerCase().includes(q)
+    );
+    const body = list.length
+      ? `
       <div class="cards-3col">
-        ${DATA.warehouses
+        ${list
           .map(
             (w) => `
           <div class="panel-card" style="display:flex;flex-direction:column;gap:10px;">
@@ -765,14 +836,28 @@
           )
           .join("")}
       </div>
-    `;
+    `
+      : `<div class="panel-card" style="text-align:center;padding:36px 24px;">
+          <h3 style="margin-bottom:8px;">Gudang tidak ditemukan</h3>
+          <p style="color:var(--muted-text);font-size:14px;margin-bottom:16px;">Coba kata kunci lain seperti cold storage, Karawang, atau silo.</p>
+          <button type="button" class="btn btn-primary" data-reset-filter>Tampilkan Semua Gudang</button>
+        </div>`;
     return renderAppShell("gudang", "Cari Gudang & Cold Storage", "Jaga kesegaran dan mutu komoditas panen melalui fasilitas penyimpanan mitra terverifikasi", body);
   }
 
   function renderEdukasi() {
-    const body = `
+    const q = ui.searchQuery.trim().toLowerCase();
+    const list = DATA.articles.filter(
+      (a) =>
+        !q ||
+        a.title.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q) ||
+        a.summary.toLowerCase().includes(q)
+    );
+    const body = list.length
+      ? `
       <div class="cards-2col">
-        ${DATA.articles
+        ${list
           .map(
             (a) => `
           <article class="panel-card" style="display:flex;flex-direction:column;gap:10px;">
@@ -789,14 +874,63 @@
           )
           .join("")}
       </div>
-    `;
+    `
+      : `<div class="panel-card" style="text-align:center;padding:36px 24px;">
+          <h3 style="margin-bottom:8px;">Artikel tidak ditemukan</h3>
+          <button type="button" class="btn btn-primary" data-reset-filter>Tampilkan Semua Artikel</button>
+        </div>`;
     return renderAppShell("edukasi", "Edukasi Pertanian & Panduan Transaksi", "Materi singkat bagi petani dan pembeli untuk memaksimalkan keuntungan dan keamanan transaksi", body);
   }
 
   function renderPesanan() {
+    const bookingsHtml = state.bookings.length
+      ? `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          ${state.bookings
+            .map(
+              (b, idx) => `
+            <div class="panel-card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                    <strong>${esc(b.id || "BKG-" + (idx + 1))}</strong>
+                    <span class="badge badge-green">${esc(b.type)}</span>
+                    <span class="badge ${b.status === "Selesai" ? "badge-green" : "badge-yellow"}">${esc(b.status || "Menunggu Konfirmasi Mitra")}</span>
+                  </div>
+                  <h3 style="font-size:17px;">${esc(b.name)}</h3>
+                  <p style="font-size:13px;color:var(--muted-text);margin-top:2px;">
+                    ${esc(b.partner || "Mitra Terverifikasi")} • ${esc(b.detailText || "")}
+                  </p>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-family:var(--font-heading);font-weight:700;font-size:18px;color:var(--primary-green);">${formatRp(b.total || b.totalPrice || 0)}</div>
+                  ${
+                    b.status !== "Selesai"
+                      ? `<button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;" data-cancel-booking="${idx}">Batalkan</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+            </div>`
+            )
+            .join("")}
+        </div>
+      `
+      : `<div class="panel-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+          <div>
+            <strong>Belum ada reservasi alat atau gudang</strong>
+            <p style="font-size:13px;color:var(--muted-text);margin-top:2px;">Anda dapat menyewa traktor, combine harvester, atau memesan cold storage kapan saja.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="#sewa-alat" class="btn btn-secondary btn-sm">Sewa Alat</a>
+            <a href="#gudang" class="btn btn-primary btn-sm">Cari Gudang</a>
+          </div>
+        </div>`;
+
     const body = `
       ${flowGuideHtml(3)}
-      <div style="display:flex;flex-direction:column;gap:16px;">
+      <h2 style="font-size:18px;margin-bottom:12px;">Pesanan Komoditas (Rekening Escrow)</h2>
+      <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:28px;">
         ${state.orders
           .map(
             (o) => `
@@ -837,8 +971,11 @@
           )
           .join("")}
       </div>
+
+      <h2 style="font-size:18px;margin-bottom:12px;">Reservasi Sewa Alat &amp; Gudang (${state.bookings.length})</h2>
+      ${bookingsHtml}
     `;
-    return renderAppShell("pesanan", "Pesanan & Status Rekening Escrow", "Pantau pembayaran DP, jadwal pengiriman, dan konfirmasi penerimaan hasil panen", body);
+    return renderAppShell("pesanan", "Pesanan & Status Rekening Escrow", "Pantau pembayaran DP, jadwal pengiriman, reservasi alsintan/gudang, dan konfirmasi penerimaan hasil panen", body);
   }
 
   function renderDashboardPetani() {
@@ -957,7 +1094,7 @@
             <div class="role-grid" role="radiogroup" aria-label="Pilih peran akun">
               ${ROLES.map(
                 (r) => `
-                <button type="button" class="role-card ${ui.registerRole === r.id ? "active" : ""}" data-select-role="${esc(r.id)}">
+                <button type="button" role="radio" aria-checked="${ui.registerRole === r.id}" class="role-card ${ui.registerRole === r.id ? "active" : ""}" data-select-role="${esc(r.id)}">
                   ${iconSvg(r.icon, 20)}
                   <span>${esc(r.label)}</span>
                 </button>`
@@ -969,9 +1106,15 @@
               <input id="reg-name" name="name" type="text" class="input-control" placeholder="Masukkan nama lengkap" required />
             </div>
 
-            <div class="form-field">
-              <label for="reg-email">Email</label>
-              <input id="reg-email" name="email" type="email" class="input-control" placeholder="nama@email.com" required />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="form-field">
+                <label for="reg-email">Email</label>
+                <input id="reg-email" name="email" type="email" class="input-control" placeholder="nama@email.com" required />
+              </div>
+              <div class="form-field">
+                <label for="reg-phone">Nomor WhatsApp / Telepon</label>
+                <input id="reg-phone" name="phone" type="tel" class="input-control" placeholder="0812xxxxxxxx" required />
+              </div>
             </div>
 
             <div class="form-field">
@@ -981,6 +1124,23 @@
                 <button type="button" class="toggle-pass-btn" data-toggle-pass="reg-pass">Lihat</button>
               </div>
             </div>
+
+            ${
+              ui.registerRole === "Petani" || ui.registerRole === "Penyedia Alat & Gudang"
+                ? `<div class="upload-box">
+                    <label for="reg-doc" style="display:block;font-size:12.5px;font-weight:600;color:var(--primary-green);">
+                      Dokumen Verifikasi (${ui.registerRole === "Petani" ? "KTP / Kartu Kelompok Tani" : "KTP / Bukti Kepemilikan Alat atau Gudang"})
+                    </label>
+                    <p style="font-size:11.5px;color:var(--muted-text);margin-top:2px;">Format JPG, PNG, atau PDF (maks. 5 MB) untuk validasi Admin.</p>
+                    <input id="reg-doc" name="doc" type="file" accept=".jpg,.jpeg,.png,.pdf" />
+                  </div>`
+                : ""
+            }
+
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--muted-text);margin-bottom:16px;cursor:pointer;">
+              <input id="reg-terms" type="checkbox" required style="margin-top:3px;" />
+              <span>Saya menyetujui <strong>Syarat &amp; Ketentuan AgriConnect</strong> serta mekanisme transaksi aman berbasis Rekening Escrow.</span>
+            </label>
 
             <button type="submit" class="btn btn-primary btn-lg btn-block">Daftar sebagai ${esc(ui.registerRole)}</button>
           </form>
@@ -1074,6 +1234,9 @@
     const app = document.getElementById("app");
     if (!app) return;
     const { page, param } = parseRoute();
+    const routeKey = page + "/" + (param || "");
+    const routeChanged = routeKey !== lastRouteKey;
+    lastRouteKey = routeKey;
 
     let html = "";
     if (page === "marketplace") html = renderMarketplace();
@@ -1089,6 +1252,7 @@
     else html = renderHome();
 
     app.innerHTML = html;
+    if (routeChanged) window.scrollTo(0, 0);
     bindDynamicEvents(page, param);
   }
 
@@ -1117,25 +1281,99 @@
       });
     });
 
-    // Logout / switch account
+    // Profile & Demo Settings Modal
+    document.querySelector("[data-open-profile]")?.addEventListener("click", () => {
+      openModal(
+        "Profil Akun & Pengaturan Demo",
+        `
+          <div class="summary-box" style="margin:0 0 16px;">
+            <div class="summary-row"><span>Nama Pengguna</span><strong>${esc(state.user?.name || "-")}</strong></div>
+            <div class="summary-row"><span>Email</span><strong>${esc(state.user?.email || "-")}</strong></div>
+            <div class="summary-row highlight"><span>Peran Aktif</span><span>${esc(state.user?.role || "Pembeli")}</span></div>
+          </div>
+          <div style="margin-bottom:16px;">
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:8px;color:var(--muted-text);">Ganti Peran Demo Instan:</div>
+            <div class="demo-pills">
+              ${ROLES.map(
+                (r) => `<button type="button" class="btn ${state.user?.role === r.id ? "btn-primary" : "btn-secondary"} btn-sm" data-modal-switch-role="${esc(r.id)}">${esc(r.label)}</button>`
+              ).join("")}
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-secondary btn-sm" data-reset-demo>Reset Data Demo ke Awal</button>
+            <button type="button" class="btn btn-primary btn-sm" data-modal-logout>Keluar Akun</button>
+          </div>
+        `
+      );
+      document.querySelectorAll("[data-modal-switch-role]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const role = b.getAttribute("data-modal-switch-role");
+          state.user.role = role;
+          state.user.loggedIn = true;
+          saveState();
+          closeModal();
+          showToast(`Peran aktif diganti menjadi ${role}.`);
+          if (role === "Petani") navigate("#dashboard-petani");
+          else if (role === "Penyedia Alat & Gudang") navigate("#sewa-alat");
+          else render();
+        });
+      });
+      document.querySelector("[data-reset-demo]")?.addEventListener("click", () => {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {}
+        state = defaultState();
+        ui.searchQuery = "";
+        ui.category = "Semua";
+        closeModal();
+        showToast("Seluruh data simulasi berhasil direset ke kondisi awal.");
+        render();
+      });
+      document.querySelector("[data-modal-logout]")?.addEventListener("click", () => {
+        state.user.loggedIn = false;
+        saveState();
+        closeModal();
+        showToast("Anda telah keluar dari akun.");
+        navigate("#login");
+      });
+    });
+
+    // Real Logout / Login switch
     document.querySelector("[data-logout]")?.addEventListener("click", () => {
+      ui.sidebarOpen = false;
+      if (state.user?.loggedIn) {
+        state.user.loggedIn = false;
+        saveState();
+        showToast("Anda telah keluar dari akun.");
+      }
       navigate("#login");
     });
 
-    // Search forms
-    document.querySelector("[data-home-search]")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      ui.searchQuery = e.target.q.value || "";
-      ui.category = "Semua";
-      navigate("#marketplace");
+    // Clear search buttons
+    document.querySelectorAll("[data-clear-search]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        ui.searchQuery = "";
+        render();
+      });
+    });
+
+    // Search forms (smart routing from Homepage + live filtering on all shell modules)
+    document.querySelectorAll("[data-home-search]").forEach((form) => {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        ui.searchQuery = e.target.q.value || "";
+        ui.category = "Semua";
+        navigate(smartSearchRoute(ui.searchQuery));
+      });
     });
 
     const shellSearchForm = document.querySelector("[data-shell-search]");
     if (shellSearchForm) {
       const input = shellSearchForm.querySelector("input");
+      const searchablePages = ["marketplace", "sewa-alat", "gudang", "edukasi"];
       input?.addEventListener("input", (e) => {
         ui.searchQuery = e.target.value;
-        if (page === "marketplace") {
+        if (searchablePages.includes(page)) {
           const val = input.value;
           render();
           const newInput = document.querySelector("[data-shell-search] input");
@@ -1148,7 +1386,8 @@
       shellSearchForm.addEventListener("submit", (e) => {
         e.preventDefault();
         ui.searchQuery = input?.value || "";
-        navigate("#marketplace");
+        if (searchablePages.includes(page)) render();
+        else navigate(smartSearchRoute(ui.searchQuery));
       });
     }
 
@@ -1191,6 +1430,66 @@
       qtyInput?.addEventListener("input", () => {
         ui.detail.qtyKg = Number(qtyInput.value) || product.minOrderKg;
         updateDetailSummaryDOM(product);
+      });
+
+      qtyInput?.addEventListener("change", () => {
+        const raw = Number(qtyInput.value) || product.minOrderKg;
+        const clamped = Math.max(product.minOrderKg, Math.min(product.stockKg, raw));
+        if (clamped !== raw) {
+          showToast(`Jumlah disesuaikan ke rentang tersedia (${product.minOrderKg}–${product.stockKg} kg).`);
+        }
+        ui.detail.qtyKg = clamped;
+        qtyInput.value = String(clamped);
+        updateDetailSummaryDOM(product);
+      });
+
+      document.querySelector("[data-chat-farmer]")?.addEventListener("click", () => {
+        openModal(
+          `Chat dengan ${product.farmerName}`,
+          `
+            <p style="font-size:12.5px;color:var(--muted-text);margin-bottom:10px;">${esc(product.location)} • Komoditas: <strong>${esc(product.name)}</strong></p>
+            <div class="chat-thread" id="farmer-chat-thread">
+              <div class="chat-bubble farmer">
+                Halo! Kami dari <strong>${esc(product.farmerName)}</strong> (${esc(product.location)}). Stok ${esc(product.name)} saat ini tersedia ${product.stockKg} kg (${esc(product.harvestDate)}). Silakan tanyakan kebutuhan Anda.
+              </div>
+            </div>
+            <div class="quick-chips-row">
+              <button type="button" class="chip-btn" data-quick-msg="Apakah stok siap kirim minggu ini?">Stok siap kirim?</button>
+              <button type="button" class="chip-btn" data-quick-msg="Bisa kirim foto hasil panen terbaru?">Minta foto panen</button>
+              <button type="button" class="chip-btn" data-quick-msg="Apakah bisa pesan rutin mingguan dengan DP Escrow?">Tanya kontrak rutin</button>
+            </div>
+            <form data-farmer-chat-form style="display:flex;gap:8px;">
+              <input id="farmer-chat-input" name="msg" type="text" class="input-control" placeholder="Tulis pesan untuk petani..." required />
+              <button type="submit" class="btn btn-primary">Kirim</button>
+            </form>
+          `
+        );
+        const sendChat = (text) => {
+          const clean = text.trim();
+          if (!clean) return;
+          const thread = document.getElementById("farmer-chat-thread");
+          if (!thread) return;
+          const u = document.createElement("div");
+          u.className = "chat-bubble user";
+          u.textContent = clean;
+          thread.appendChild(u);
+          thread.scrollTop = thread.scrollHeight;
+          setTimeout(() => {
+            const r = document.createElement("div");
+            r.className = "chat-bubble farmer";
+            r.textContent = `Terima kasih! Terkait "${clean}", ${product.farmerName} siap melayani pengiriman atau penjadwalan via Rekening Escrow AgriConnect.`;
+            thread.appendChild(r);
+            thread.scrollTop = thread.scrollHeight;
+          }, 300);
+        };
+        document.querySelectorAll("[data-quick-msg]").forEach((chip) => {
+          chip.addEventListener("click", () => sendChat(chip.getAttribute("data-quick-msg") || ""));
+        });
+        document.querySelector("[data-farmer-chat-form]")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          sendChat(e.target.msg.value);
+          e.target.msg.value = "";
+        });
       });
 
       document.querySelectorAll("[data-schedule-mode]").forEach((btn) => {
@@ -1264,6 +1563,7 @@
             createdAt: "Hari Ini"
           };
           state.orders.unshift(newOrder);
+          state.soldQty[product.id] = (state.soldQty[product.id] || 0) + calc.qty;
           saveState();
           showToast(`Pesanan ${orderId} berhasil dibuat dan dicatat ke Rekening Escrow.`);
           closeModal();
@@ -1345,10 +1645,28 @@
       navigate(ui.registerRole === "Petani" ? "#dashboard-petani" : "#marketplace");
     });
 
-    // Onboarding
+    // Onboarding (also support Enter/Space on Splash card)
     document.querySelectorAll("[data-ob-step]").forEach((el) => {
       el.addEventListener("click", () => {
         ui.onboardingStep = Number(el.getAttribute("data-ob-step"));
+        render();
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          ui.onboardingStep = Number(el.getAttribute("data-ob-step"));
+          render();
+        }
+      });
+    });
+
+    // Cancel Tool/Warehouse Booking
+    document.querySelectorAll("[data-cancel-booking]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-cancel-booking"));
+        const removed = state.bookings.splice(idx, 1)[0];
+        saveState();
+        if (removed) showToast(`Reservasi ${removed.name} dibatalkan.`);
         render();
       });
     });
@@ -1380,7 +1698,7 @@
               <p style="font-size:13.5px;color:var(--muted-text);margin-bottom:14px;">${esc(tool.owner)} • ${esc(tool.location)} (${formatRp(tool.dailyPrice)}/hari)</p>
               <div class="form-field">
                 <label for="tool-date">Tanggal Mulai Sewa</label>
-                <input id="tool-date" name="date" type="date" class="input-control" value="2026-12-18" required />
+                <input id="tool-date" name="date" type="date" min="2026-12-14" class="input-control" value="2026-12-18" required />
               </div>
               <div class="form-field">
                 <label for="tool-days">Durasi Sewa (hari)</label>
@@ -1405,10 +1723,21 @@
         document.querySelector("[data-tool-booking-form]")?.addEventListener("submit", (e) => {
           e.preventDefault();
           const days = Math.max(1, Number(e.target.days.value) || 1);
-          state.bookings.push({ type: "Alat", name: tool.name, date: e.target.date.value, total: tool.dailyPrice * days });
+          const total = tool.dailyPrice * days;
+          state.bookings.unshift({
+            id: "BKG-" + String(Date.now()).slice(-6),
+            type: "Sewa Alat",
+            name: tool.name,
+            partner: `${tool.owner} • ${tool.location}`,
+            detailText: `Mulai ${e.target.date.value} • Durasi ${days} hari`,
+            scheduleDate: e.target.date.value,
+            total,
+            status: "Menunggu Konfirmasi Mitra"
+          });
           saveState();
           closeModal();
-          showToast(`Pengajuan sewa ${tool.name} (${days} hari) berhasil dikirim!`);
+          showToast(`Pengajuan sewa ${tool.name} (${days} hari) tercatat di Pesanan!`);
+          navigate("#pesanan");
         });
       });
     });
@@ -1452,10 +1781,21 @@
         document.querySelector("[data-wh-booking-form]")?.addEventListener("submit", (e) => {
           e.preventDefault();
           const ton = Math.max(1, Number(e.target.ton.value) || 1);
-          state.bookings.push({ type: "Gudang", name: w.name, ton });
+          const months = Math.max(1, Number(e.target.months.value) || 1);
+          const total = w.ratePerTonMonth * ton * months;
+          state.bookings.unshift({
+            id: "BKG-" + String(Date.now()).slice(-6),
+            type: "Gudang",
+            name: w.name,
+            partner: `${w.owner} • ${w.location}`,
+            detailText: `Kapasitas ${ton} Ton • Durasi ${months} bulan`,
+            total,
+            status: "Menunggu Konfirmasi Mitra"
+          });
           saveState();
           closeModal();
-          showToast(`Reservasi ${ton} Ton di ${w.name} berhasil dikonfirmasi!`);
+          showToast(`Reservasi ${ton} Ton di ${w.name} tercatat di Pesanan!`);
+          navigate("#pesanan");
         });
       });
     });
@@ -1557,7 +1897,14 @@
   }
 
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeModal();
+    if (e.key === "Escape") {
+      closeModal();
+      if (ui.sidebarOpen) {
+        ui.sidebarOpen = false;
+        document.querySelector(".sidebar")?.classList.remove("open");
+        document.querySelector(".sidebar-backdrop")?.classList.remove("open");
+      }
+    }
   });
   window.addEventListener("hashchange", render);
   window.addEventListener("DOMContentLoaded", render);
