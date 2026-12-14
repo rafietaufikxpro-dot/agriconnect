@@ -558,7 +558,7 @@
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:13px;color:var(--muted-text);">${list.length} komoditas</span>
-          <select class="select-control" data-sort-select aria-label="Urutkan produk">
+          <select id="marketplace-sort" name="sort" class="select-control" data-sort-select aria-label="Urutkan produk">
             <option value="recommended" ${ui.sortBy === "recommended" ? "selected" : ""}>Urutan: Rekomendasi</option>
             <option value="price-asc" ${ui.sortBy === "price-asc" ? "selected" : ""}>Harga: Termurah</option>
             <option value="price-desc" ${ui.sortBy === "price-desc" ? "selected" : ""}>Harga: Termahal</option>
@@ -1051,8 +1051,8 @@
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:16px;">
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                <input type="checkbox" checked /> Ingat saya
+              <label for="login-remember" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                <input id="login-remember" name="remember" type="checkbox" checked /> Ingat saya
               </label>
               <button type="button" class="btn-ghost" style="border:none;font-size:12.5px;font-weight:600;color:var(--primary-green);" data-forgot-pass>Lupa password?</button>
             </div>

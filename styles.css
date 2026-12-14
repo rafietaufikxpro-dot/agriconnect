@@ -1585,7 +1585,7 @@ p {
   .hero-content {
     padding: 32px 24px;
   }
-  .topbar-public .search-box {
+  .topbar-inner .search-box {
     display: none;
   }
   .mobile-home-search {
@@ -1638,8 +1638,16 @@ p {
     display: inline-flex;
   }
   .nav-links,
-  .topbar-public .search-box {
+  .topbar-inner .search-box {
     display: none;
+  }
+  .mobile-home-search {
+    display: block;
+  }
+  .mobile-home-search .search-box {
+    display: block;
+    max-width: none;
+    width: 100%;
   }
   .value-strip,
   .cards-2col,
