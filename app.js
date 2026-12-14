@@ -94,7 +94,7 @@
   function iconSvg(name, size = 18) {
     const common = `width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
     const map = {
-      logo: `<svg class="brand-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#E8F3EA"/><path d="M32 50C32 32 20 20 8 20C8 37 18 50 32 50Z" fill="#276749"/><path d="M32 50C32 27 44 13 56 13C56 34 46 50 32 50Z" fill="#489E68"/><path d="M32 50V26" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+      logo: `<svg class="brand-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#E8F3EA"/><rect x="1.5" y="1.5" width="61" height="61" rx="14.5" stroke="#C5DFCC" stroke-width="2"/><path d="M32 49C32 31.5 21 20 9.5 20C9.5 36.5 18.5 49 32 49Z" fill="#276749"/><path d="M32 49C32 26.5 43.5 13.5 54.5 13.5C54.5 33.5 45.5 49 32 49Z" fill="#489E68"/><path d="M32 49V25" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/><circle cx="48" cy="17" r="3.5" fill="#F2C14E"/></svg>`,
       home: `<svg ${common}><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/></svg>`,
       bag: `<svg ${common}><path d="M6 7h12l1 14H5L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>`,
       tractor: `<svg ${common}><path d="M3 16V9h9l2 4h5a2 2 0 0 1 2 2v1"/><circle cx="7" cy="17" r="3"/><circle cx="18" cy="17.5" r="2.5"/><path d="M10 17h5"/></svg>`,
@@ -191,6 +191,51 @@
     `;
   }
 
+  function flowGuideHtml(activeStep) {
+    const steps = [
+      { num: 1, label: "Pilih Komoditas", href: "#marketplace" },
+      { num: 2, label: "Atur Jumlah & Escrow", href: "#detail/" + esc(ui.detail.productId || allProducts()[0]?.id || "beras-premium-ciherang") },
+      { num: 3, label: "Pantau & Konfirmasi Terima", href: "#pesanan" }
+    ];
+    return `
+      <div class="flow-guide" aria-label="Panduan Alur Transaksi">
+        ${steps
+          .map((s) => {
+            const cls = s.num === activeStep ? "active" : s.num < activeStep ? "done" : "";
+            return `
+              <a href="${s.href}" class="flow-step ${cls}">
+                <span class="flow-step-num">${s.num < activeStep ? "✓" : s.num}</span>
+                <span>${esc(s.label)}</span>
+              </a>`;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
+  function mobileBottomNavHtml(activeKey) {
+    const items = [
+      { key: "home", href: "#home", label: "Beranda", icon: "home" },
+      { key: "marketplace", href: "#marketplace", label: "Marketplace", icon: "bag" },
+      { key: "pesanan", href: "#pesanan", label: "Pesanan", icon: "clipboard", count: state.orders.length },
+      { key: "dashboard-petani", href: "#dashboard-petani", label: "Petani", icon: "sprout" }
+    ];
+    return `
+      <nav class="mobile-bottom-nav" aria-label="Navigasi Cepat Mobile">
+        ${items
+          .map(
+            (it) => `
+          <a href="${it.href}" class="mbn-item ${activeKey === it.key ? "active" : ""}">
+            ${iconSvg(it.icon, 19)}
+            <span>${it.label}</span>
+            ${typeof it.count === "number" && it.count > 0 ? `<span class="mbn-badge">${it.count}</span>` : ""}
+          </a>`
+          )
+          .join("")}
+      </nav>
+    `;
+  }
+
   function productCardHtml(p) {
     const savePct = Math.round(((p.marketRefPrice - p.price) / p.marketRefPrice) * 100);
     return `
@@ -224,13 +269,12 @@
     return `
       <header class="topbar-public">
         <div class="container topbar-inner">
-          <a href="#home" class="brand">
+          <a href="#home" class="brand" title="AgriConnect — Beranda">
             ${iconSvg("logo")}
             <span>AgriConnect</span>
           </a>
 
           <nav class="nav-links" aria-label="Navigasi utama">
-            <a href="#home" class="nav-link active">Beranda</a>
             <a href="#marketplace" class="nav-link">Marketplace</a>
             <a href="#sewa-alat" class="nav-link">Sewa Alat</a>
             <a href="#gudang" class="nav-link">Cari Gudang</a>
@@ -370,6 +414,7 @@
           </div>
         </div>
       </footer>
+      ${mobileBottomNavHtml("home")}
     `;
   }
 
@@ -387,10 +432,10 @@
     return `
       <div class="app-shell">
         <aside class="sidebar ${ui.sidebarOpen ? "open" : ""}" aria-label="Menu samping">
-          <a href="#home" class="brand" style="padding:4px 8px;">
+          <div class="brand" style="padding:4px 8px;">
             ${iconSvg("logo")}
             <span>AgriConnect</span>
-          </a>
+          </div>
 
           <div class="sidebar-nav">
             <div class="sidebar-label">Navigasi Aplikasi</div>
@@ -447,6 +492,7 @@
           </main>
         </div>
       </div>
+      ${mobileBottomNavHtml(activeKey)}
     `;
   }
 
@@ -468,6 +514,7 @@
     else if (ui.sortBy === "stock-desc") list.sort((a, b) => b.stockKg - a.stockKg);
 
     const body = `
+      ${flowGuideHtml(1)}
       <div class="filter-row">
         <div class="chip-group" role="tablist" aria-label="Filter kategori">
           ${CATEGORIES.map(
@@ -532,13 +579,17 @@
     const savePct = Math.round(((product.marketRefPrice - product.price) / product.marketRefPrice) * 100);
 
     const body = `
-      <nav class="breadcrumb" aria-label="Breadcrumb">
-        <a href="#home">Beranda</a>
-        <span>/</span>
-        <a href="#marketplace">Marketplace</a>
-        <span>/</span>
-        <span>${esc(product.name)}</span>
-      </nav>
+      ${flowGuideHtml(2)}
+      <div class="detail-header-row">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="#home">Beranda</a>
+          <span>/</span>
+          <a href="#marketplace">Marketplace</a>
+          <span>/</span>
+          <span>${esc(product.name)}</span>
+        </nav>
+        <a href="#marketplace" class="btn btn-secondary btn-sm">← Kembali ke Marketplace</a>
+      </div>
 
       <div class="detail-grid">
         <div class="panel-card">
@@ -753,6 +804,7 @@
 
   function renderPesanan() {
     const body = `
+      ${flowGuideHtml(3)}
       <div style="display:flex;flex-direction:column;gap:16px;">
         ${state.orders
           .map(
@@ -1161,46 +1213,59 @@
 
       document.querySelector("[data-submit-escrow]")?.addEventListener("click", () => {
         const calc = calcDetailNumbers(product);
-        const orderId = "ORD-" + String(Date.now()).slice(-6);
-        const newOrder = {
-          id: orderId,
-          productId: product.id,
-          productName: product.name,
-          farmerName: product.farmerName,
-          qtyKg: calc.qty,
-          unitPrice: product.price,
-          totalPrice: calc.total,
-          paymentType: ui.detail.paymentType,
-          paidAmount: calc.payNow,
-          remainingAmount: calc.remaining,
-          scheduleMode: ui.detail.scheduleMode,
-          scheduleDate: ui.detail.scheduleMode === "Pesanan Terjadwal" ? ui.detail.scheduleDate : "Kirim Segera (24 Jam)",
-          status: "Dana Ditahan di Escrow (Menunggu Pengiriman)",
-          stepIndex: 1,
-          createdAt: "Hari Ini"
-        };
-        state.orders.unshift(newOrder);
-        saveState();
+        const scheduleText =
+          ui.detail.scheduleMode === "Pesanan Terjadwal"
+            ? ui.detail.scheduleDate
+            : "Kirim Segera (24 Jam)";
+
         openModal(
-          "Pesanan Escrow Berhasil Dibuat!",
+          "Konfirmasi Pemesanan Escrow",
           `
-            <p style="font-size:14px;color:var(--muted-text);margin-bottom:14px;">
-              Dana sebesar <strong style="color:var(--primary-green);">${formatRp(calc.payNow)}</strong> aman tersimpan di rekening Escrow AgriConnect hingga Anda mengonfirmasi penerimaan barang.
-            </p>
-            <div class="summary-box" style="margin:0 0 18px;">
-              <div class="summary-row"><span>ID Pesanan</span><strong>${esc(orderId)}</strong></div>
-              <div class="summary-row"><span>Komoditas</span><strong>${esc(product.name)} (${calc.qty} kg)</strong></div>
-              <div class="summary-row"><span>Skema</span><strong>${esc(ui.detail.paymentType)}</strong></div>
-              <div class="summary-row"><span>Jadwal</span><strong>${esc(newOrder.scheduleDate)}</strong></div>
+            <div class="alert-callout" role="alert">
+              ${iconSvg("shield", 19)}
+              <div>
+                <strong>Periksa kembali rincian pesanan Anda</strong> sebelum dana ditahan di Rekening Escrow AgriConnect. Dana hanya akan dicairkan kepada petani setelah Anda mengonfirmasi penerimaan barang.
+              </div>
             </div>
-            <div style="display:flex;gap:10px;justify-content:flex-end;">
-              <button type="button" class="btn btn-secondary" data-close-after>Lanjut Belanja</button>
-              <button type="button" class="btn btn-primary" data-go-orders>Lihat Pesanan Saya</button>
+            <div class="summary-box" style="margin:0 0 18px;">
+              <div class="summary-row"><span>Komoditas</span><strong>${esc(product.name)}</strong></div>
+              <div class="summary-row"><span>Petani / Penjual</span><strong>${esc(product.farmerName)}</strong></div>
+              <div class="summary-row"><span>Jumlah Pembelian</span><strong>${calc.qty} kg (${formatRp(product.price)}/kg)</strong></div>
+              <div class="summary-row"><span>Jadwal Pengiriman</span><strong>${esc(ui.detail.scheduleMode)} — ${esc(scheduleText)}</strong></div>
+              <div class="summary-row"><span>Skema Escrow</span><strong>${esc(ui.detail.paymentType)}</strong></div>
+              <div class="summary-row"><span>Sisa Pelunasan Saat Tiba</span><strong>${formatRp(calc.remaining)}</strong></div>
+              <div class="summary-row highlight"><span>Nominal Dibayar Sekarang</span><span>${formatRp(calc.payNow)}</span></div>
+            </div>
+            <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary" data-review-again>Periksa Lagi</button>
+              <button type="button" class="btn btn-primary" data-confirm-create-order>Ya, Konfirmasi &amp; Buat Pesanan</button>
             </div>
           `
         );
-        document.querySelector("[data-close-after]")?.addEventListener("click", closeModal);
-        document.querySelector("[data-go-orders]")?.addEventListener("click", () => {
+
+        document.querySelector("[data-review-again]")?.addEventListener("click", closeModal);
+        document.querySelector("[data-confirm-create-order]")?.addEventListener("click", () => {
+          const orderId = "ORD-" + String(Date.now()).slice(-6);
+          const newOrder = {
+            id: orderId,
+            productId: product.id,
+            productName: product.name,
+            farmerName: product.farmerName,
+            qtyKg: calc.qty,
+            unitPrice: product.price,
+            totalPrice: calc.total,
+            paymentType: ui.detail.paymentType,
+            paidAmount: calc.payNow,
+            remainingAmount: calc.remaining,
+            scheduleMode: ui.detail.scheduleMode,
+            scheduleDate: scheduleText,
+            status: "Dana Ditahan di Escrow (Menunggu Pengiriman)",
+            stepIndex: 1,
+            createdAt: "Hari Ini"
+          };
+          state.orders.unshift(newOrder);
+          saveState();
+          showToast(`Pesanan ${orderId} berhasil dibuat dan dicatat ke Rekening Escrow.`);
           closeModal();
           navigate("#pesanan");
         });
