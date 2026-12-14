@@ -213,26 +213,53 @@
     `;
   }
 
-  function mobileBottomNavHtml(activeKey) {
-    const items = [
+  function renderSidebarHtml(activeKey, extraClass = "") {
+    const navItems = [
       { key: "home", href: "#home", label: "Beranda", icon: "home" },
       { key: "marketplace", href: "#marketplace", label: "Marketplace", icon: "bag" },
-      { key: "pesanan", href: "#pesanan", label: "Pesanan", icon: "clipboard", count: state.orders.length },
-      { key: "dashboard-petani", href: "#dashboard-petani", label: "Petani", icon: "sprout" }
+      { key: "sewa-alat", href: "#sewa-alat", label: "Sewa Alat", icon: "tractor" },
+      { key: "gudang", href: "#gudang", label: "Gudang", icon: "warehouse" },
+      { key: "edukasi", href: "#edukasi", label: "Edukasi", icon: "book" },
+      { key: "pesanan", href: "#pesanan", label: "Pesanan Escrow", icon: "clipboard", count: state.orders.length },
+      { key: "dashboard-petani", href: "#dashboard-petani", label: "Dashboard Petani", icon: "sprout" }
     ];
+
     return `
-      <nav class="mobile-bottom-nav" aria-label="Navigasi Cepat Mobile">
-        ${items
-          .map(
-            (it) => `
-          <a href="${it.href}" class="mbn-item ${activeKey === it.key ? "active" : ""}">
-            ${iconSvg(it.icon, 19)}
-            <span>${it.label}</span>
-            ${typeof it.count === "number" && it.count > 0 ? `<span class="mbn-badge">${it.count}</span>` : ""}
-          </a>`
-          )
-          .join("")}
-      </nav>
+      <div class="sidebar-backdrop ${ui.sidebarOpen ? "open" : ""}" data-close-sidebar></div>
+      <aside class="sidebar ${extraClass} ${ui.sidebarOpen ? "open" : ""}" aria-label="Menu samping">
+        <div class="sidebar-header-row">
+          <div class="brand">
+            ${iconSvg("logo")}
+            <span>AgriConnect</span>
+          </div>
+          <button type="button" class="sidebar-close-btn" data-close-sidebar aria-label="Tutup menu">✕</button>
+        </div>
+
+        <div class="sidebar-nav">
+          <div class="sidebar-label">Navigasi Aplikasi</div>
+          ${navItems
+            .map(
+              (item) => `
+            <button type="button" class="side-item ${activeKey === item.key ? "active" : ""}" data-nav="${item.href}">
+              <span class="side-item-left">
+                ${iconSvg(item.icon, 18)}
+                <span>${item.label}</span>
+              </span>
+              ${typeof item.count === "number" ? `<span class="side-count">${item.count}</span>` : ""}
+            </button>`
+            )
+            .join("")}
+        </div>
+
+        <div class="sidebar-footer">
+          <button type="button" class="side-item" data-nav="#onboarding">
+            <span class="side-item-left">${iconSvg("phone", 18)}<span>Preview Mobile</span></span>
+          </button>
+          <button type="button" class="side-item" data-logout>
+            <span class="side-item-left">${iconSvg("logout", 18)}<span>${state.user?.loggedIn ? "Ganti Akun / Keluar" : "Masuk Akun"}</span></span>
+          </button>
+        </div>
+      </aside>
     `;
   }
 
@@ -267,12 +294,18 @@
   function renderHome() {
     const featured = allProducts().slice(0, 4);
     return `
+      ${renderSidebarHtml("home", "sidebar-mobile-only")}
       <header class="topbar-public">
         <div class="container topbar-inner">
-          <a href="#home" class="brand" title="AgriConnect — Beranda">
-            ${iconSvg("logo")}
-            <span>AgriConnect</span>
-          </a>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" class="mobile-menu-btn" data-toggle-sidebar aria-label="Buka menu">
+              ${iconSvg("menu", 20)}
+            </button>
+            <a href="#home" class="brand" title="AgriConnect — Beranda">
+              ${iconSvg("logo")}
+              <span>AgriConnect</span>
+            </a>
+          </div>
 
           <nav class="nav-links" aria-label="Navigasi utama">
             <a href="#marketplace" class="nav-link">Marketplace</a>
@@ -414,54 +447,13 @@
           </div>
         </div>
       </footer>
-      ${mobileBottomNavHtml("home")}
     `;
   }
 
   function renderAppShell(activeKey, title, subtitle, innerHtml) {
-    const navItems = [
-      { key: "home", href: "#home", label: "Beranda", icon: "home" },
-      { key: "marketplace", href: "#marketplace", label: "Marketplace", icon: "bag" },
-      { key: "sewa-alat", href: "#sewa-alat", label: "Sewa Alat", icon: "tractor" },
-      { key: "gudang", href: "#gudang", label: "Gudang", icon: "warehouse" },
-      { key: "edukasi", href: "#edukasi", label: "Edukasi", icon: "book" },
-      { key: "pesanan", href: "#pesanan", label: "Pesanan Escrow", icon: "clipboard", count: state.orders.length },
-      { key: "dashboard-petani", href: "#dashboard-petani", label: "Dashboard Petani", icon: "sprout" }
-    ];
-
     return `
       <div class="app-shell">
-        <aside class="sidebar ${ui.sidebarOpen ? "open" : ""}" aria-label="Menu samping">
-          <div class="brand" style="padding:4px 8px;">
-            ${iconSvg("logo")}
-            <span>AgriConnect</span>
-          </div>
-
-          <div class="sidebar-nav">
-            <div class="sidebar-label">Navigasi Aplikasi</div>
-            ${navItems
-              .map(
-                (item) => `
-              <button type="button" class="side-item ${activeKey === item.key ? "active" : ""}" data-nav="${item.href}">
-                <span class="side-item-left">
-                  ${iconSvg(item.icon, 18)}
-                  <span>${item.label}</span>
-                </span>
-                ${typeof item.count === "number" ? `<span class="side-count">${item.count}</span>` : ""}
-              </button>`
-              )
-              .join("")}
-          </div>
-
-          <div class="sidebar-footer">
-            <button type="button" class="side-item" data-nav="#onboarding">
-              <span class="side-item-left">${iconSvg("phone", 18)}<span>Preview Mobile</span></span>
-            </button>
-            <button type="button" class="side-item" data-logout>
-              <span class="side-item-left">${iconSvg("logout", 18)}<span>${state.user?.loggedIn ? "Ganti Akun / Keluar" : "Masuk Akun"}</span></span>
-            </button>
-          </div>
-        </aside>
+        ${renderSidebarHtml(activeKey)}
 
         <div class="shell-main">
           <header class="shell-topbar">
@@ -492,7 +484,6 @@
           </main>
         </div>
       </div>
-      ${mobileBottomNavHtml(activeKey)}
     `;
   }
 
@@ -1111,10 +1102,19 @@
       el.addEventListener("click", () => navigate("#detail/" + el.getAttribute("data-go-detail")));
     });
 
-    // Sidebar mobile toggle
+    // Sidebar mobile toggle & close
     document.querySelector("[data-toggle-sidebar]")?.addEventListener("click", () => {
       ui.sidebarOpen = !ui.sidebarOpen;
       document.querySelector(".sidebar")?.classList.toggle("open", ui.sidebarOpen);
+      document.querySelector(".sidebar-backdrop")?.classList.toggle("open", ui.sidebarOpen);
+    });
+
+    document.querySelectorAll("[data-close-sidebar]").forEach((el) => {
+      el.addEventListener("click", () => {
+        ui.sidebarOpen = false;
+        document.querySelector(".sidebar")?.classList.remove("open");
+        document.querySelector(".sidebar-backdrop")?.classList.remove("open");
+      });
     });
 
     // Logout / switch account

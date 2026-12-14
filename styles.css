@@ -1383,8 +1383,33 @@ p {
   margin-top: 2px;
 }
 
-/* Fixed Mobile Bottom Navigation */
-.mobile-bottom-nav {
+/* Sidebar Header, Backdrop & Mobile Drawer */
+.sidebar-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+}
+
+.sidebar-close-btn {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--light-gray);
+  color: var(--dark-gray);
+  font-size: 16px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+.sidebar-mobile-only {
   display: none;
 }
 
@@ -1466,68 +1491,33 @@ p {
 }
 
 @media (max-width: 900px) {
-  body {
-    padding-bottom: 72px;
-  }
-  .mobile-bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 75;
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(10px);
-    border-top: 1px solid var(--border);
-    box-shadow: 0 -4px 18px rgba(24, 42, 30, 0.08);
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    padding: 6px 8px 8px;
-  }
-  .mbn-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    padding: 6px 4px;
-    border-radius: 10px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted-text);
-    position: relative;
-  }
-  .mbn-item.active {
-    color: var(--primary-green);
-    background: var(--soft-green);
-  }
-  .mbn-badge {
-    position: absolute;
-    top: 2px;
-    right: calc(50% - 20px);
-    background: var(--primary-green);
-    color: var(--white);
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1px 5px;
-    border-radius: 999px;
-    line-height: 1.2;
-  }
   .flow-guide {
     grid-template-columns: 1fr;
     gap: 6px;
     padding: 8px 10px;
   }
-  .toast-stack {
-    bottom: 82px;
-  }
   .app-shell {
     grid-template-columns: 1fr;
+  }
+  .sidebar-mobile-only {
+    display: flex;
+  }
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
+  .sidebar-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(18, 30, 22, 0.42);
   }
   .sidebar {
     position: fixed;
     left: -270px;
     top: 0;
     bottom: 0;
+    height: 100dvh;
     width: 256px;
     z-index: 60;
     transition: left 0.22s ease;
