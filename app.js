@@ -233,7 +233,6 @@
 
   function renderSidebarHtml(activeKey, extraClass = "") {
     const navItems = [
-      { key: "home", href: "#home", label: "Beranda", icon: "home" },
       { key: "marketplace", href: "#marketplace", label: "Marketplace", icon: "bag" },
       { key: "sewa-alat", href: "#sewa-alat", label: "Sewa Alat", icon: "tractor" },
       { key: "gudang", href: "#gudang", label: "Gudang", icon: "warehouse" },
@@ -246,10 +245,10 @@
       <div class="sidebar-backdrop ${ui.sidebarOpen ? "open" : ""}" data-close-sidebar></div>
       <aside class="sidebar ${extraClass} ${ui.sidebarOpen ? "open" : ""}" aria-label="Menu samping">
         <div class="sidebar-header-row">
-          <div class="brand">
+          <a href="#home" class="brand" data-nav="#home" title="AgriConnect — Kembali ke Beranda">
             ${iconSvg("logo")}
             <span>AgriConnect</span>
-          </div>
+          </a>
           <button type="button" class="sidebar-close-btn" data-close-sidebar aria-label="Tutup menu">✕</button>
         </div>
 
